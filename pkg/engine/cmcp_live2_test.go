@@ -3,6 +3,7 @@ package engine_test
 import (
 	"cmp"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -438,4 +439,100 @@ func ctxType(u *engine.CmcpUI) string {
 		return "(none)"
 	}
 	return u.Ctx.Type
+}
+
+// TestCmcp2LiveSound: a hit makes the game ask for a sound, and the client resolves it to a playable sample. SQUAT_LIVE_CMCP2=1.
+func TestCmcp2LiveSound(t *testing.T) {
+	if os.Getenv("SQUAT_LIVE_CMCP2") == "" {
+		t.Skip("set SQUAT_LIVE_CMCP2=1 with the v2 testgame on 127.0.0.1:4101")
+	}
+	t.Setenv("SQUATCLIENT_DEV_LOOPBACK_HTTP", "1")
+	e, r := newEngine(t)
+	ps, err := engine.OpenPackStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetCmcpPacks(ps)
+	e.SetCmcpRender(engine.CmcpRender{Theme: "tng", UseShipTheme: true, PackConsent: "always"})
+	e.SetCmcp(func() cs.Config {
+		return cs.Config{Name: "SquatClient", Version: "live", Kind: "gui", MaxBody: 65536, Protos: []int{2},
+			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen"}}, Themes: []string{"tng"}, Theme: "tng",
+			Audio: &msg.Audio{Play: true, Formats: []string{"wav", "ogg", "mp3"}, Recipes: true, Voices: 16},
+			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
+	})
+	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.waitState(t, e, si.ID, proto.StateConnected)
+	time.Sleep(1500 * time.Millisecond)
+	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	time.Sleep(800 * time.Millisecond)
+	_ = e.Input(si.ID, "home")
+	get := func() *engine.CmcpUI { u, _ := e.CmcpUI(si.ID); return u }
+	r.until(t, "ready", func() bool { u := get(); return u != nil && u.State == "ready" && u.V2 && u.Def != nil })
+	_ = e.Input(si.ID, "board resolute")
+	r.until(t, "aboard", func() bool { u := get(); return u != nil && u.Scopes["ship"].Owner != nil })
+	defer func() { _ = e.Input(si.ID, "home"); time.Sleep(500 * time.Millisecond) }()
+	_ = e.Input(si.ID, "man command")
+	time.Sleep(1200 * time.Millisecond)
+	before := len(r.snapshot())
+	_ = e.Input(si.ID, "simulatehit")
+	var asked []string
+	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(150 * time.Millisecond) {
+		asked = nil
+		for _, ev := range r.snapshot()[before:] {
+			for _, n := range ev.CmcpNotes {
+				if n.Kind == "sound" && n.Sound != nil {
+					asked = append(asked, n.Sound.Event)
+				}
+			}
+		}
+		if len(asked) > 0 {
+			break
+		}
+	}
+	sp := e.CmcpSoundPack(si.ID)
+	t.Logf("the game asked for sounds: %v; a sound pack is %v", asked, sp != nil)
+	if sp != nil {
+		files := make([]string, 0, len(sp.Files))
+		for f := range sp.Files {
+			files = append(files, f)
+		}
+		sort.Strings(files)
+		evs := make([]string, 0, len(sp.Events))
+		for ev := range sp.Events {
+			evs = append(evs, ev)
+		}
+		sort.Strings(evs)
+		t.Logf("pack %s %s: %d files %v", sp.ID, sp.Version, len(files), files[:min(6, len(files))])
+		t.Logf("pack events (%d): %v", len(evs), evs[:min(12, len(evs))])
+		if opts, ok := sp.Events[asked[0]]; ok {
+			t.Logf("event %q -> %+v", asked[0], opts)
+		} else {
+			t.Logf("event %q is NOT in the pack", asked[0])
+		}
+	}
+	if len(asked) == 0 {
+		t.Fatal("a hit asks for a sound")
+	}
+	// and the file behind one of them is served to the window (the window asks by file name, as the sound service resolves it)
+	name := ""
+	if sp != nil {
+		for _, o := range sp.Events[asked[0]] {
+			if o.Sample != "" {
+				name = o.Sample
+				break
+			}
+		}
+	}
+	if name == "" {
+		t.Fatalf("the pack names no sample for %q", asked[0])
+	}
+	b, ct, err := e.CmcpSample(si.ID, name)
+	if err != nil {
+		t.Errorf("the sample %q is not available: %v", name, err)
+	} else {
+		t.Logf("sample %q: %d bytes, %s", name, len(b), ct)
+	}
 }
