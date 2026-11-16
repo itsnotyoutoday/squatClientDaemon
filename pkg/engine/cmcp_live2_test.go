@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,17 @@ import (
 	"github.com/itsnotyoutoday/squatClientDaemon/pkg/engine"
 	"github.com/itsnotyoutoday/squatClientDaemon/pkg/proto"
 )
+
+// liveTarget is the game the live tests talk to: the testgame on this machine by default. SQUAT_LIVE_CMCP2_HOST / _PORT /
+// _LOGIN point them at a deployed game instead (nexus, say), so what the real server does can be compared with the local one.
+func liveTarget() (engine.World, string) {
+	port := 4101
+	if p, err := strconv.Atoi(os.Getenv("SQUAT_LIVE_CMCP2_PORT")); err == nil && p > 0 {
+		port = p
+	}
+	w := engine.World{Name: "poc2", Host: cmp.Or(os.Getenv("SQUAT_LIVE_CMCP2_HOST"), "127.0.0.1"), Port: port}
+	return w, cmp.Or(os.Getenv("SQUAT_LIVE_CMCP2_LOGIN"), "connect alice ember-tide-91")
+}
 
 // TestCmcp2LiveConcourse: at the concourse the game sends no context at all, so the client draws nothing there (no screen, no pane), and
 // boarding a ship gives the ship scope an owner. SQUAT_LIVE_CMCP2=1.
@@ -33,13 +45,14 @@ func TestCmcp2LiveConcourse(t *testing.T) {
 			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen", "panel", "dock", "float"}}, Themes: []string{"tng"}, Theme: "tng",
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home")
 	var ui *engine.CmcpUI
@@ -120,13 +133,14 @@ func TestCmcp2LiveThemesAndConsoles(t *testing.T) {
 			Audio: &msg.Audio{Play: true, Formats: []string{"wav", "ogg", "mp3"}, Recipes: true, Voices: 16},
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home") // a test before this one may have left the account aboard a ship
 	var ui *engine.CmcpUI
@@ -190,13 +204,14 @@ func TestCmcp2LiveShipThemes(t *testing.T) {
 			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen"}}, Themes: []string{"tng", "klingon", "romulan", "tos", "ferengi", "soft", "ops"}, Theme: "tng",
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home")
 	get := func() *engine.CmcpUI { u, _ := e.CmcpUI(si.ID); return u }
@@ -260,13 +275,14 @@ func TestCmcp2LiveEveryConsole(t *testing.T) {
 			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen", "panel", "dock", "float"}}, Themes: []string{"tng", "klingon", "romulan", "tos", "ferengi", "soft", "ops"}, Theme: "tng",
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home")
 	var ui *engine.CmcpUI
@@ -331,13 +347,14 @@ func TestCmcp2LiveHitShake(t *testing.T) {
 			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen"}}, Themes: []string{"tng"}, Theme: "tng",
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home")
 	get := func() *engine.CmcpUI { u, _ := e.CmcpUI(si.ID); return u }
@@ -460,13 +477,14 @@ func TestCmcp2LiveSound(t *testing.T) {
 			Audio: &msg.Audio{Play: true, Formats: []string{"wav", "ogg", "mp3"}, Recipes: true, Voices: 16},
 			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
 	})
-	si, err := e.Dial(engine.World{Name: "poc2", Host: "127.0.0.1", Port: 4101}, "")
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.waitState(t, e, si.ID, proto.StateConnected)
 	time.Sleep(1500 * time.Millisecond)
-	_ = e.Input(si.ID, "connect alice ember-tide-91")
+	_ = e.Input(si.ID, login)
 	time.Sleep(800 * time.Millisecond)
 	_ = e.Input(si.ID, "home")
 	get := func() *engine.CmcpUI { u, _ := e.CmcpUI(si.ID); return u }
@@ -534,5 +552,80 @@ func TestCmcp2LiveSound(t *testing.T) {
 		t.Errorf("the sample %q is not available: %v", name, err)
 	} else {
 		t.Logf("sample %q: %d bytes, %s", name, len(b), ct)
+	}
+}
+
+// TestCmcp2LiveAlertSet asks the game to change the alert and reports exactly what came back. A game is free to refuse,
+// but a refusal has to say why: the player sees the hint, and a bare code tells them nothing (a real report from the
+// nexus game was "cmcp: alert.set: conflict" with no hint at all). SQUAT_LIVE_CMCP2=1; the level is SQUAT_LIVE_ALERT.
+func TestCmcp2LiveAlertSet(t *testing.T) {
+	if os.Getenv("SQUAT_LIVE_CMCP2") == "" {
+		t.Skip("set SQUAT_LIVE_CMCP2=1 with the v2 testgame on 127.0.0.1:4101")
+	}
+	t.Setenv("SQUATCLIENT_DEV_LOOPBACK_HTTP", "1")
+	e, r := newEngine(t)
+	ps, err := engine.OpenPackStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetCmcpPacks(ps)
+	e.SetCmcpRender(engine.CmcpRender{Theme: "tng", UseShipTheme: true, PackConsent: "always"})
+	e.SetCmcp(func() cs.Config {
+		return cs.Config{Name: "SquatClient", Version: "live", Kind: "gui", MaxBody: 65536, Protos: []int{2},
+			Render: &msg.Render{Kind: "gpu", Surfaces: []string{"screen"}}, Themes: []string{"tng"}, Theme: "tng",
+			Packs: &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true}}
+	})
+	world, login := liveTarget()
+	si, err := e.Dial(world, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.waitState(t, e, si.ID, proto.StateConnected)
+	time.Sleep(1500 * time.Millisecond)
+	_ = e.Input(si.ID, login)
+	time.Sleep(800 * time.Millisecond)
+	_ = e.Input(si.ID, "home")
+	get := func() *engine.CmcpUI { u, _ := e.CmcpUI(si.ID); return u }
+	r.until(t, "ready", func() bool { u := get(); return u != nil && u.State == "ready" && u.V2 })
+	_ = e.Input(si.ID, "board "+cmp.Or(os.Getenv("SQUAT_LIVE_ALERT_SHIP"), "resolute"))
+	r.until(t, "aboard", func() bool { u := get(); return u != nil && u.Scopes["ship"].Owner != nil })
+	defer func() { _ = e.Input(si.ID, "home"); time.Sleep(500 * time.Millisecond) }()
+	// SQUAT_LIVE_ALERT_CONSOLE=none tries it from a ship room with no console manned: that is the refusal path, and a
+	// refusal is what has to explain itself.
+	console := cmp.Or(os.Getenv("SQUAT_LIVE_ALERT_CONSOLE"), "command")
+	if console != "none" {
+		_ = e.Input(si.ID, "man "+console)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if o := get().Scopes["ship"].Owner; o != nil {
+		t.Logf("aboard %s (epoch %d, ai %v)", o.ID, o.EpochOrOne(), o.AI)
+	}
+	before := len(r.snapshot())
+	level := cmp.Or(os.Getenv("SQUAT_LIVE_ALERT"), "yellow")
+	tk, err := e.CmcpCommand(si.ID, "alert.set", map[string]any{"level": level})
+	if err != nil {
+		t.Fatalf("alert.set %s: the client would not even send it: %v", level, err)
+	}
+	t.Logf("sent alert.set level=%s as id %d (echo %q)", level, tk.ID, tk.Echo)
+	var rep *engine.CmcpReply
+	for deadline := time.Now().Add(12 * time.Second); time.Now().Before(deadline) && rep == nil; time.Sleep(150 * time.Millisecond) {
+		for _, ev := range r.snapshot()[before:] {
+			for _, n := range ev.CmcpNotes {
+				if n.Reply != nil && n.Reply.Cmd == "alert.set" {
+					rep = n.Reply
+				}
+			}
+		}
+	}
+	if rep == nil {
+		t.Fatal("no answer to alert.set in 12 s")
+	}
+	t.Logf("alert.set -> ok=%v err=%q hint=%q hintCmd=%q result=%v", rep.OK, rep.Err, rep.Hint, rep.HintCmd, rep.Result)
+	if !rep.OK && rep.Hint == "" {
+		t.Errorf("the game refused with %q and said nothing more: the player is told only a code", rep.Err)
+	}
+	if rep.OK && level != "green" { // leave the ship as it was found
+		_, _ = e.CmcpCommand(si.ID, "alert.set", map[string]any{"level": "green"})
+		time.Sleep(600 * time.Millisecond)
 	}
 }
