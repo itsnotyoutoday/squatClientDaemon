@@ -13,14 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/go/audio"
-	"github.com/itsnotyoutoday/cmcp/go/frame"
-	"github.com/itsnotyoutoday/cmcp/go/msg"
-	"github.com/itsnotyoutoday/cmcp/go/notice"
-	"github.com/itsnotyoutoday/cmcp/go/pack"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
-	"github.com/itsnotyoutoday/cmcp/go/textport"
-	"github.com/itsnotyoutoday/cmcp/go/theme"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/audio"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/notice"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 	"github.com/itsnotyoutoday/squatClientDaemon/pkg/proto"
 )
 

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/itsnotyoutoday/cmcp/go/pack"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
-	"github.com/itsnotyoutoday/cmcp/go/textport"
-	"github.com/itsnotyoutoday/cmcp/go/theme"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 	"github.com/itsnotyoutoday/squatClientDaemon/pkg/proto"
 )
 

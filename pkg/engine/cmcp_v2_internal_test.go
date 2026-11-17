@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/cmcp/go/defs"
-	"github.com/itsnotyoutoday/cmcp/go/msg"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/defs"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
 )
 
 // The gate the telnet layer declares follows the versions the client was configured to speak (spec 20.2.1): "Cobra 2" for a v2 client,
