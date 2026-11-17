@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/go/msg"
-	"github.com/itsnotyoutoday/cmcp/go/pack"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
 )
 
 // CMCP 2 definitions (spec 20.3): the game announces a definition document (scopes, context types, layouts) by hash; this client

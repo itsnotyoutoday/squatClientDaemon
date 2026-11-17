@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/itsnotyoutoday/cmcp/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/go/msg"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
-	"github.com/itsnotyoutoday/cmcp/go/theme"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 )
 
 // Downloaded themes (cmcp spec 19.10): a theme the game announces is fetched only when it is the one selected, as the gpu

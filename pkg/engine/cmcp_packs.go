@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/go/audio"
-	"github.com/itsnotyoutoday/cmcp/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/go/msg"
-	"github.com/itsnotyoutoday/cmcp/go/notice"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/audio"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/notice"
 )
 
 // Pack delivery (cmcp spec 8): the Go side fetches (inline chunks over GMCP or origin-pinned HTTPS), verifies, keeps the

@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/cmcp/go/fetch"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
 )
 
 func fetchOrigin(o string) fetch.Origin { return fetch.Origin{Origin: o} }

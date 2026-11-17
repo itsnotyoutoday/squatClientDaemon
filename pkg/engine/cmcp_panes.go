@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/go/pack"
-	cs "github.com/itsnotyoutoday/cmcp/go/session"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	cs "github.com/itsnotyoutoday/cmcp/sdks/go/session"
 )
 
 // Panes (CMCP 2, spec 20.14): a context the game wants on a panel, dock or float is shown IN ADDITION to the main screen, one pane each, while it is on the
