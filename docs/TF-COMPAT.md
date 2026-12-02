@@ -101,7 +101,7 @@ Everything else is supported, with a graphical meaning where needed:
 | Command | Status | Note |
 |---|---|---|
 | addworld connect dc fg world unworld saveworld listworlds listsockets | Works | `-p -e -s` are accepted and ignored; SquatClient stores the worlds |
-| localecho | Works | switches echo of what you type |
+| localecho | **Matches** | TELNET ECHO negotiation (`off` asks the game to echo, `on` asks it to stop); what you type is shown in the output by `%kecho` (`/kecho`), as in TinyFugue |
 | def | **Matches** | options `-t -m -h -p -n -1 -F -a -E -c -w -b -i -P -q` |
 | undef undefn | **Matches** (undef) / Works (undefn) | `/undef` of an unknown name is an error, as in TinyFugue |
 | list | **Partly** | the output format is identical (`/list name`); there are no `-t/-h/-m/-b/-s` filters yet |

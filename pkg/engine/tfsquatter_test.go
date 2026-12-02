@@ -674,8 +674,8 @@ func waitFor(t *testing.T, d time.Duration, what string, pred func() bool) {
 	t.Fatalf("timeout waiting for %s", what)
 }
 
-// /localecho off hides the echo of typed text: what THIS device typed (a squatter echoes every sent line back to every device, the sender
-// included) and what was typed at TinyFugue's own keyboard ("[tf]"). Another device's typing is still shown, and /localecho on brings both back.
+// %kecho off hides the echo of typed text: what THIS device typed (a squatter echoes every sent line back to every device, the sender
+// included) and what was typed at TinyFugue's own keyboard ("[tf]"). Another device's typing is still shown, and kecho on brings both back.
 func TestTFLocalEchoOffHidesOwnAndTinyFugueEcho(t *testing.T) {
 	v := newTFEnv(t)
 	e, r := v.connect(t)
@@ -687,7 +687,7 @@ func TestTFLocalEchoOffHidesOwnAndTinyFugueEcho(t *testing.T) {
 	}
 	v.fake.Line(tsid, "e", "", own, "own typing one")
 	r.until(t, "own echo shown by default", func() bool { return r.has(id, "own typing one") })
-	if err := e.Input(id, "/localecho off"); err != nil {
+	if err := e.Input(id, "/set kecho=off"); err != nil {
 		t.Fatal(err)
 	}
 	v.fake.Line(tsid, "e", "", own, "own typing two")
@@ -696,17 +696,17 @@ func TestTFLocalEchoOffHidesOwnAndTinyFugueEcho(t *testing.T) {
 	v.fake.Line(tsid, "g", "", "game", "marker after the echoes")
 	r.until(t, "the later game line arrives", func() bool { return r.has(id, "marker after the echoes") })
 	if r.has(id, "own typing two") || r.has(id, "tf keyboard typing") {
-		t.Fatalf("/localecho off must hide this device's own echo and TinyFugue's: %v", linesOf(r, id))
+		t.Fatalf("kecho off must hide this device's own echo and TinyFugue's: %v", linesOf(r, id))
 	}
 	if !r.has(id, "other device typing") {
 		t.Fatalf("another device's typing is still shown: %v", linesOf(r, id))
 	}
-	if err := e.Input(id, "/localecho on"); err != nil {
+	if err := e.Input(id, "/set kecho=on"); err != nil {
 		t.Fatal(err)
 	}
 	v.fake.Line(tsid, "e", "", own, "own typing three")
 	v.fake.Line(tsid, "e", "", "tf", "tf keyboard typing again")
-	r.until(t, "the echoes are back after /localecho on", func() bool { return r.has(id, "own typing three") && r.has(id, "tf keyboard typing again") })
+	r.until(t, "the echoes are back after kecho on", func() bool { return r.has(id, "own typing three") && r.has(id, "tf keyboard typing again") })
 }
 
 func linesOf(r *rec, id string) []string {
@@ -717,13 +717,13 @@ func linesOf(r *rec, id string) []string {
 	return out
 }
 
-// TinyFugue scripts expect `/def -hCONNECT = /localecho off` to work on every world. A squatter session is attached to a connection somebody else
+// TinyFugue scripts expect `/def -hCONNECT = /set kecho=off` to work on every world. A squatter session is attached to a connection somebody else
 // opened, so the client runs the CONNECT hooks when it first sees the session, with everything they send to the game discarded (a login macro
 // cannot log in twice). (Fall-through macros: with several non-fall-through macros of equal priority TinyFugue runs only one, chosen at random.)
 func TestTFConnectHookRunsOnAttachWithoutSending(t *testing.T) {
 	v := newTFEnv(t)
 	dir := t.TempDir()
-	mustWrite(t, dir+"/startup.tf", "/def -F -hCONNECT localecho_off = /localecho off\n/def -F -hCONNECT login_again = say i-must-not-be-sent\n")
+	mustWrite(t, dir+"/startup.tf", "/def -F -hCONNECT kecho_off = /set kecho=off\n/def -F -hCONNECT login_again = say i-must-not-be-sent\n")
 	e, r := newEngine(t, func(o *engine.Options) { o.ConfigDir = dir })
 	_ = e.LoadScripts()
 	if err := e.AddSquatter(v.cfg("tf", "admin")); err != nil {
@@ -739,7 +739,7 @@ func TestTFConnectHookRunsOnAttachWithoutSending(t *testing.T) {
 	v.fake.Line(tsid, "g", "", "game", "marker")
 	r.until(t, "marker", func() bool { return r.has(id, "marker") })
 	if r.has(id, "own typing after attach") {
-		t.Fatalf("the CONNECT hook's /localecho off did not take effect on the attached session: %v", linesOf(r, id))
+		t.Fatalf("the CONNECT hook's kecho off did not take effect on the attached session: %v", linesOf(r, id))
 	}
 	if !r.has(id, "other device after attach") {
 		t.Fatalf("another device's echo is still shown: %v", linesOf(r, id))

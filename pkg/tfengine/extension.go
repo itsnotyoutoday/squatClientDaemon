@@ -14,6 +14,17 @@ import (
 // family, /localecho, /beep, /dokey, /input, /save, ... are the engine's, fed
 // and displayed by corehost.go. What is left is client-specific or a library
 // command real tf defines in lib/tf rather than in C.
+// Copyright is the line /version prints for this client.
+const Copyright = "Copyright (C) 2026 Rick Bird"
+
+// versionString is the client's version as given in Options.Version ("unknown" when unset).
+func (a *Engine) versionString() string {
+	if a.opts.Version == "" {
+		return "unknown"
+	}
+	return a.opts.Version
+}
+
 func clientExtension(a *Engine) gtfparser.Extension {
 	in := a.in
 	defCmd, _ := in.Command("def")
@@ -27,6 +38,16 @@ func clientExtension(a *Engine) gtfparser.Extension {
 			{Name: "log", Category: "files", Usage: "[-w world] [-gli] [file|OFF]",
 				Help: "the engine's /log; a relative file name goes under the logs directory",
 				Fn:   a.logInDir(logCmd)},
+			{Name: "version", Category: "misc", MaxArgs: 0,
+				Help: "this client's version and copyright",
+				Do: func(c *gtfparser.Call) gtfparser.Value {
+					// The first two lines keep tf's shape ("% <name> version X." then
+					// "% Copyright ...") so the library's /ver still cuts X out of them.
+					c.Echo("% SquatClient version " + a.versionString() + ".")
+					c.Echo("% " + Copyright + ".")
+					c.Echo("% TinyFugue-compatible scripting. /help about for credits and licenses.")
+					return gtfparser.Int(1)
+				}},
 			{Name: "world", Category: "worlds", Usage: "<name>", MinArgs: 1,
 				Help: "connect to a world if needed and bring it to the front (SquatClient extension)",
 				Do: func(c *gtfparser.Call) gtfparser.Value {

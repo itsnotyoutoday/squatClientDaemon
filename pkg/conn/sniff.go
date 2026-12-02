@@ -56,5 +56,11 @@ func (c *Conn) switchUTF8(why string) bool {
 	}
 	c.utf8.Store(true)
 	c.lines.utf8 = true
+	c.mu.Lock()
+	info := c.m.SetUTF8(true) // MTTS and MNES now say UTF-8 (a no-op when CHARSET did the switch)
+	c.mu.Unlock()
+	if len(info) > 0 {
+		_ = c.write(info)
+	}
 	return c.emit(Event{Kind: EvEncoding, Encoding: "utf-8", Detail: why})
 }

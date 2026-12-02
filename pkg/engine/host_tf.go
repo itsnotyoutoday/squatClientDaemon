@@ -274,8 +274,39 @@ func (h *tfHost) Input(text string) {
 	h.e.bus.publish(Event{Kind: EvWindow, Text: "input:" + text})
 }
 
+// LocalEcho is TinyFugue's /localecho: TELNET ECHO negotiation with the server (on: the client echoes, DONT ECHO; off:
+// the server echoes, DO ECHO, as at a password prompt). It does not decide whether typed lines are shown in the output:
+// that is %kecho (KEcho). A session held by a squatter has no way to ask yet, so there it does nothing.
 func (h *tfHost) LocalEcho(world string, on bool) {
 	if s := h.e.resolve(world); s != nil {
+		if r, ok := s.tr.(echoRequester); ok {
+			r.RequestEcho(on)
+		}
+	}
+}
+
+type echoRequester interface{ RequestEcho(local bool) }
+
+// KEcho is TinyFugue's %kecho changing (/kecho, /set kecho): whether lines typed at the keyboard are shown in the
+// output. Like the TF variable it is global: it applies to every open session and to sessions opened later, and wins over
+// the settings.
+func (h *tfHost) KEcho(on bool) {
+	if h.e.kechoSync.Load() {
+		return
+	}
+	h.e.echoMu.Lock()
+	h.e.kecho = 1
+	if on {
+		h.e.kecho = 2
+	}
+	h.e.echoMu.Unlock()
+	h.e.mu.RLock()
+	ss := make([]*session, 0, len(h.e.sessions))
+	for _, s := range h.e.sessions {
+		ss = append(ss, s)
+	}
+	h.e.mu.RUnlock()
+	for _, s := range ss {
 		s.mu.Lock()
 		s.localEcho, s.localEchoManual = on, true
 		s.mu.Unlock()

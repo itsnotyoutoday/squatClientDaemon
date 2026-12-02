@@ -28,6 +28,7 @@ const (
 	OptTType   = 24
 	OptEOR     = 25
 	OptNAWS    = 31
+	OptNewEnv  = 39 // NEW-ENVIRON (RFC 1572), answered with the MNES variables
 	OptCharset = 42
 	OptMSSP    = 70
 	OptMCCP2   = 86
@@ -71,6 +72,7 @@ const (
 	EvOption                          // Option, Bool, Us: an option changed state
 	EvError                           // Err: fatal for the stream (corrupt MCCP2 data)
 	EvMSSP                            // MSSP: the server's status variables (option 70)
+	EvCharset                         // the game and we agreed UTF-8 through CHARSET (a latin1 world switches)
 )
 
 // Event is something the application must know about. Offset is the length of
@@ -107,6 +109,7 @@ type Machine struct {
 	sbOver bool
 
 	us, him    [256]bool
+	asked      [256]bool // we sent DO/DONT for the option (RequestEcho): the server's answer is not acknowledged again
 	remoteEcho bool
 	ttypeIdx   int
 	cols, rows int
@@ -140,6 +143,20 @@ func New(cfg Config) *Machine {
 // RemoteEcho reports whether the server has taken over echoing (WILL ECHO).
 func (m *Machine) RemoteEcho() bool { return m.remoteEcho }
 
+// RequestEcho is TinyFugue's /localecho: on (the client echoes) asks the server DONT ECHO, off (the server echoes, as at a
+// password prompt) asks DO ECHO. It returns the bytes to send, or nil when the option is already in that state. The echo
+// state changes only when the server answers (WILL/WONT), through EvRemoteEcho.
+func (m *Machine) RequestEcho(local bool) []byte {
+	if m.him[OptEcho] == !local {
+		return nil
+	}
+	m.asked[OptEcho] = true
+	if local {
+		return []byte{IAC, DONT, OptEcho}
+	}
+	return []byte{IAC, DO, OptEcho}
+}
+
 // Compressing reports whether an MCCP2 stream is currently active.
 func (m *Machine) Compressing() bool { return m.z != nil }
 
@@ -171,11 +188,44 @@ func (m *Machine) MTTS() int {
 // SetCaps changes the advertised capabilities. The next TTYPE SEND is answered
 // with the updated MTTS string (so the server learns the change when it
 // re-queries). It returns nothing to write: TTYPE is server-driven.
-func (m *Machine) SetCaps(c proto.Caps) {
+//
+// With NEW-ENVIRON active it returns an INFO for the variables that changed (MNES), to be written.
+func (m *Machine) SetCaps(c proto.Caps) []byte {
+	before := m.envVars()
 	m.cfg.Caps = c
-	if m.ttypeIdx > 0 {
+	return m.changed(before)
+}
+
+// SetUTF8 records that the connection now uses UTF-8 (or not): MTTS and the MNES CHARSET follow. Like SetCaps it
+// returns the NEW-ENVIRON INFO to write, if any.
+func (m *Machine) SetUTF8(on bool) []byte {
+	if m.cfg.UTF8 == on {
+		return nil
+	}
+	before := m.envVars()
+	m.cfg.UTF8 = on
+	return m.changed(before)
+}
+
+// changed rewinds the TTYPE cycle to the MTTS answer and builds an MNES INFO with the variables that differ from before.
+func (m *Machine) changed(before map[string]string) []byte {
+	if m.ttypeIdx > 2 { // past the MTTS answer: the next SEND gets the new MTTS (earlier, the cycle simply continues)
 		m.ttypeIdx = 2
 	}
+	if !m.us[OptNewEnv] {
+		return nil
+	}
+	after := m.envVars()
+	var changed []string
+	for _, name := range mnesVars {
+		if before[name] != after[name] {
+			changed = append(changed, name)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	return Subneg(OptNewEnv, envPayload(envINFO, envVar, changed, after))
 }
 
 // SetSize records the window size and, if NAWS is active, returns the
@@ -370,7 +420,9 @@ func (m *Machine) negotiate(cmd, opt byte) {
 		case OptEcho, OptSGA, OptEOR, OptCharset, OptMCCP2, OptGMCP, OptMSSP:
 			if !m.him[opt] {
 				m.him[opt] = true
-				m.send(IAC, DO, opt)
+				if !m.asked[opt] {
+					m.send(IAC, DO, opt)
+				}
 				m.events = append(m.events, Event{Kind: EvOption, Offset: len(m.data), Option: opt, Bool: true})
 				switch opt {
 				case OptEcho:
@@ -390,19 +442,23 @@ func (m *Machine) negotiate(cmd, opt byte) {
 		default:
 			m.send(IAC, DONT, opt)
 		}
+		m.asked[opt] = false
 	case WONT:
 		if m.him[opt] {
 			m.him[opt] = false
-			m.send(IAC, DONT, opt)
+			if !m.asked[opt] {
+				m.send(IAC, DONT, opt)
+			}
 			m.events = append(m.events, Event{Kind: EvOption, Offset: len(m.data), Option: opt})
 		}
 		if opt == OptEcho && m.remoteEcho {
 			m.remoteEcho = false
 			m.events = append(m.events, Event{Kind: EvRemoteEcho, Offset: len(m.data), Bool: false})
 		}
+		m.asked[opt] = false
 	case DO:
 		switch opt {
-		case OptTType, OptEOR, OptNAWS, OptCharset, OptSGA:
+		case OptTType, OptEOR, OptNAWS, OptCharset, OptSGA, OptNewEnv:
 			if !m.us[opt] {
 				m.us[opt] = true
 				m.send(IAC, WILL, opt)
@@ -432,6 +488,10 @@ func (m *Machine) subneg(sb []byte) {
 	case OptTType:
 		if m.us[OptTType] && len(body) >= 1 && body[0] == 1 { // SEND
 			m.send(Subneg(OptTType, append([]byte{0}, m.ttypeAnswer()...))...)
+		}
+	case OptNewEnv:
+		if m.us[OptNewEnv] {
+			m.newEnviron(body)
 		}
 	case OptCharset:
 		if m.us[OptCharset] || m.him[OptCharset] {
@@ -532,12 +592,16 @@ func (m *Machine) charset(body []byte) {
 		return
 	}
 	sep := rest[0]
-	if m.cfg.UTF8 {
-		for _, name := range strings.Split(string(rest[1:]), string([]byte{sep})) {
-			if strings.EqualFold(name, "utf-8") || strings.EqualFold(name, "utf8") {
-				m.send(Subneg(OptCharset, append([]byte{2}, name...))...)
-				return
+	// UTF-8 is accepted whenever the game offers it, even for a world set to latin1: the latin1 setting is for games
+	// that send Latin-1 without saying so, and a game that negotiates UTF-8 will send UTF-8. The connection switches.
+	for _, name := range strings.Split(string(rest[1:]), string([]byte{sep})) {
+		if strings.EqualFold(name, "utf-8") || strings.EqualFold(name, "utf8") {
+			m.send(Subneg(OptCharset, append([]byte{2}, name...))...)
+			if !m.cfg.UTF8 {
+				m.send(m.SetUTF8(true)...)
+				m.events = append(m.events, Event{Kind: EvCharset, Offset: len(m.data), Bool: true})
 			}
+			return
 		}
 	}
 	m.send(Subneg(OptCharset, []byte{3})...) // REJECTED
@@ -556,4 +620,104 @@ func (m *Machine) gmcp(body []byte) {
 		}
 	}
 	m.events = append(m.events, Event{Kind: EvGMCP, Offset: len(m.data), Package: pkg, Data: data})
+}
+
+// NEW-ENVIRON (RFC 1572) with the MUD New-Environ Standard (MNES) variables.
+const (
+	envIS, envSEND, envINFO           = 0, 1, 2
+	envVar, envValue, envEsc, envUser = 0, 1, 2, 3
+)
+
+// mnesVars are the variables we answer, in the order an empty SEND ("everything") lists them.
+var mnesVars = []string{"CHARSET", "CLIENT_NAME", "CLIENT_VERSION", "MTTS", "TERMINAL_TYPE", "OSC_HYPERLINKS"}
+
+// envVars returns the current values. IPADDRESS is never sent (a client behind NAT does not know it,
+// and the server sees the address anyway). OSC_HYPERLINKS: SquatClient shows OSC 8 links.
+func (m *Machine) envVars() map[string]string {
+	cs := "ISO-8859-1"
+	if m.cfg.UTF8 {
+		cs = "UTF-8"
+	}
+	term := "XTERM-256COLOR"
+	if m.cfg.Caps.Truecolor {
+		term = "XTERM-TRUECOLOR"
+	}
+	return map[string]string{
+		"CHARSET":        cs,
+		"CLIENT_NAME":    m.cfg.ClientName,
+		"CLIENT_VERSION": m.cfg.Version,
+		"MTTS":           fmt.Sprint(m.MTTS()),
+		"TERMINAL_TYPE":  term,
+		"OSC_HYPERLINKS": "1",
+	}
+}
+
+// newEnviron answers a SEND. A SEND with no names asks for every variable; a name we do not know
+// is answered with no VALUE (undefined, RFC 1572). VAR and USERVAR requests are answered in kind.
+func (m *Machine) newEnviron(body []byte) {
+	if len(body) == 0 || body[0] != envSEND {
+		return
+	}
+	vals := m.envVars()
+	type req struct {
+		kind byte
+		name string
+	}
+	var reqs []req
+	var cur []byte
+	var kind byte = 255
+	for i := 1; i < len(body); i++ {
+		b := body[i]
+		switch {
+		case b == envVar || b == envUser:
+			if kind != 255 {
+				reqs = append(reqs, req{kind, string(cur)})
+			}
+			kind, cur = b, nil
+		case b == envEsc && i+1 < len(body):
+			i++
+			cur = append(cur, body[i])
+		default:
+			cur = append(cur, b)
+		}
+	}
+	if kind != 255 {
+		reqs = append(reqs, req{kind, string(cur)})
+	}
+	out := []byte{envIS}
+	all := len(reqs) == 0
+	for _, r := range reqs {
+		if r.name == "" { // "VAR" alone: all variables of that kind
+			if r.kind == envVar {
+				all = true
+			}
+			continue
+		}
+		out = append(out, envPayload(0, r.kind, []string{r.name}, vals)[1:]...)
+	}
+	if all {
+		out = append(out, envPayload(0, envVar, mnesVars, vals)[1:]...)
+	}
+	m.send(Subneg(OptNewEnv, out)...)
+}
+
+// envPayload builds cmd followed by kind name [VALUE value] for each name; the bytes 0-3 are escaped.
+func envPayload(cmd, kind byte, names []string, vals map[string]string) []byte {
+	esc := func(out []byte, s string) []byte {
+		for i := 0; i < len(s); i++ {
+			if s[i] <= envUser {
+				out = append(out, envEsc)
+			}
+			out = append(out, s[i])
+		}
+		return out
+	}
+	out := []byte{cmd}
+	for _, n := range names {
+		out = esc(append(out, kind), n)
+		if v, ok := vals[n]; ok {
+			out = esc(append(out, envValue), v)
+		}
+	}
+	return out
 }

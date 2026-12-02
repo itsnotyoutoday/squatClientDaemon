@@ -287,12 +287,13 @@ func (e *Engine) FetchAttr(ctx context.Context, sid, dbref, attr string, opts ..
 
 // SaveAttr stores value with `&ATTR dbref=value` (single line). Raw newlines
 // are refused (ErrNewline): fold them with CompressEscapes first. An empty
-// value clears the attribute. Values with ';', surrounding spaces or a
-// leading '{' are sent wrapped in braces so the game cannot split them into
-// extra commands; values needing that but with unbalanced braces or a
-// trailing backslash are refused (ErrUnsafeValue). The game's reply is
-// scanned for failure patterns; by default the value is then read back and
-// compared (ErrSaveMismatch).
+// value clears the attribute. The value is sent exactly as given: a line typed
+// at the connection is one command whatever it holds (';' does not split it)
+// and the right-hand side of & is stored literally, braces included, so
+// wrapping it in {} would store the braces. The game drops leading and trailing spaces;
+// the read-back reports that as ErrSaveMismatch. The game's reply is scanned
+// for failure patterns; by default the value is then read back and compared
+// (ErrSaveMismatch).
 func (e *Engine) SaveAttr(ctx context.Context, sid, dbref, attr, value string, opts ...SaveOpts) error {
 	var so SaveOpts
 	if len(opts) > 0 {
@@ -355,42 +356,6 @@ func buildSetCommand(dbref, attr, value string) (string, error) {
 	if err := checkLine(value); err != nil {
 		return "", fmt.Errorf("%w: %v", ErrUnsafeValue, err)
 	}
-	wrap := strings.Contains(value, ";") || strings.HasPrefix(value, "{") ||
-		(value != "" && (value[0] == ' ' || value[0] == '\t' || value[len(value)-1] == ' ' || value[len(value)-1] == '\t'))
-	if wrap {
-		if !bracesBalanced(value) {
-			return "", fmt.Errorf("%w: unbalanced braces", ErrUnsafeValue)
-		}
-		if trailingBackslashes(value)%2 == 1 {
-			return "", fmt.Errorf("%w: trailing backslash", ErrUnsafeValue)
-		}
-		value = "{" + value + "}"
-	}
 	return "&" + attr + " " + dbref + "=" + value, nil
 }
 
-func trailingBackslashes(s string) int {
-	n := 0
-	for i := len(s) - 1; i >= 0 && s[i] == '\\'; i-- {
-		n++
-	}
-	return n
-}
-
-// bracesBalanced reports whether {} nest properly, skipping \-escaped characters.
-func bracesBalanced(s string) bool {
-	d := 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '\\':
-			i++
-		case '{':
-			d++
-		case '}':
-			if d--; d < 0 {
-				return false
-			}
-		}
-	}
-	return d == 0
-}
