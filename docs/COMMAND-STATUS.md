@@ -80,7 +80,7 @@ line and may edit it (/input, /dokey, kb*()).
 | `/loaded` | works | engine |  |  |
 | `/loadlua` | unsupported | - |  | real tf's embedded Lua |
 | `/loadworld` | works | client |  | tf's library defines it as /load of WORLDFILE |
-| `/localecho` | mapped | engine | local echo of typed text for the session |  |
+| `/localecho` | mapped | engine | TELNET ECHO negotiation with the game (typed text in the output is `%kecho`) |  |
 | `/log` | works | engine |  | relative file names go under the logs directory |
 | `/nogag` | works | client |  | library macro in real tf |
 | `/nohilite` | works | client |  | library macro in real tf |

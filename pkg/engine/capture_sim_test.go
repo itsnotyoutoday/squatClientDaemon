@@ -147,33 +147,10 @@ func (s *sim) reply(cmd string, black bool) []string {
 func (s *sim) set(cmd string) []string {
 	head, rest, _ := strings.Cut(cmd[1:], "=")
 	attr, obj, _ := strings.Cut(head, " ")
-	val, braced := rest, false
-	if strings.HasPrefix(val, "{") {
-		// strip one balanced group when it spans the value
-		depth := 0
-		for i := 0; i < len(val); i++ {
-			if val[i] == '{' {
-				depth++
-			} else if val[i] == '}' {
-				depth--
-				if depth == 0 {
-					if i == len(val)-1 {
-						val, braced = val[1:i], true
-					}
-					break
-				}
-			}
-		}
-	}
-	if !braced {
-		if i := strings.IndexByte(val, ';'); i >= 0 {
-			s.mu.Lock()
-			s.xtra = append(s.xtra, val[i+1:])
-			s.mu.Unlock()
-			val = val[:i]
-		}
-		val = strings.TrimLeft(val, " ")
-	}
+	// a line typed at the connection is one command: ';' does not split it,
+	// and the value is stored literally (braces too); leading
+	// and trailing spaces go (as CobraMUSH does, checked against a live game)
+	val := strings.Trim(rest, " ")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o := s.db[obj]

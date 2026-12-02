@@ -170,11 +170,12 @@ func TestCharset(t *testing.T) {
 	if !bytes.Equal(r, append(append([]byte{IAC, SB, OptCharset, 2}, "UTF-8"...), IAC, SE)) {
 		t.Fatalf("%q", r)
 	}
+	// a latin1 world accepts the game's UTF-8 offer too, and switches (EvCharset)
 	l := New(Config{UTF8: false})
 	l.Feed([]byte{IAC, WILL, OptCharset})
-	_, r, _ = l.Feed(req)
-	if !bytes.Equal(r, []byte{IAC, SB, OptCharset, 3, IAC, SE}) {
-		t.Fatalf("%q", r)
+	_, r, evs := l.Feed(req)
+	if !bytes.Equal(r, append(append([]byte{IAC, SB, OptCharset, 2}, "UTF-8"...), IAC, SE)) || len(evs) != 1 || evs[0].Kind != EvCharset {
+		t.Fatalf("%q %+v", r, evs)
 	}
 	// TTABLE prefix
 	req = append([]byte{IAC, SB, OptCharset, 1}, "[TTABLE]\x01 UTF-8"...)

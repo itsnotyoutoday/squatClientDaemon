@@ -209,6 +209,10 @@ func (h *coreHost) Notify(ev gtfparser.Event) {
 		if guiVars[arg(0)] {
 			a.host.Var(arg(0), arg(2))
 		}
+		if arg(0) == "kecho" {
+			v := strings.ToLower(arg(2))
+			a.host.KEcho(v == "on" || v == "1")
+		}
 		if strings.HasPrefix(arg(0), "status_") {
 			a.statusDirty = true
 		}

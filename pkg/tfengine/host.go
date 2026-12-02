@@ -93,7 +93,8 @@ type Host interface {
 	Bell()
 	Screen() (cols, lines int)
 	Input(text string)               // /input: insert text into the input line (never sent)
-	LocalEcho(world string, on bool) // /localecho
+	LocalEcho(world string, on bool) // /localecho: TELNET ECHO negotiation (on = the client echoes)
+	KEcho(on bool)                   // %kecho changed: show lines typed at the keyboard in the output
 	SetPrompt(world, text string)
 	SetStatus(fields []StatusField) // the status bar as the engine renders it
 	// SetLimit installs /limit's filter for a world (nil = none) and returns
@@ -143,6 +144,7 @@ func (NopHost) Bell()                            {}
 func (NopHost) Screen() (int, int)               { return 80, 24 }
 func (NopHost) Input(string)                     {}
 func (NopHost) LocalEcho(string, bool)           {}
+func (NopHost) KEcho(bool)                       {}
 func (NopHost) SetPrompt(string, string)         {}
 func (NopHost) SetStatus([]StatusField)          {}
 func (NopHost) SetLimit(string, func(string, string) bool) int {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,7 +65,7 @@ type session struct {
 	logw            *os.File
 	cols, rows      int
 	localEcho       bool
-	localEchoManual bool                          // /localecho was typed in this session: the settings no longer change it
+	localEchoManual bool                          // %kecho was set (/kecho, /set kecho): the settings no longer change it
 	hidden          func(line, attrs string) bool // /limit's filter (the engine's snapshot); nil = none
 	storeClosed     bool
 	started         bool
@@ -384,7 +385,7 @@ func (s *session) systemLine(text string) {
 // ---- input -------------------------------------------------------------
 
 // sendText sends one line to the game. echo shows it as an echo line unless
-// the server asked for no echo (password prompt) or /localecho is off.
+// the server asked for no echo (password prompt) or %kecho is off.
 func (s *session) sendText(text string, echo bool) error {
 	masked, secret := secretLine(text)
 	return s.sendLine(text, masked, secret, echo)
@@ -475,6 +476,9 @@ func (s *session) setTFStatus(fields []tfengine.StatusField) {
 	for _, f := range fields {
 		keep = append(keep, StatusField{Name: f.Name, Text: f.Text, Attrs: f.Attrs})
 		s.tfStatus[f.Name] = true
+	}
+	if slices.Equal(keep, s.status) { // TF re-renders the status on every dirty mark; an unchanged bar is not sent again
+		return
 	}
 	s.status = keep
 	s.publishStatusLocked()

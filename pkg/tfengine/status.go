@@ -81,7 +81,7 @@ var commandStatuses = []CommandStatus{
 	s("loaded", Works, "engine", ""),
 	s("loadlua", Unsupported, "-", "real tf's embedded Lua"),
 	s("loadworld", Works, "client", "tf's library defines it as /load of WORLDFILE"),
-	g("localecho", Mapped, "engine", "local echo of typed text for the session", ""),
+	g("localecho", Mapped, "engine", "TELNET ECHO negotiation with the game (typed text in the output is %kecho)", ""),
 	s("log", Works, "engine", "relative file names go under the logs directory"),
 	s("ps", Works, "engine", ""),
 	s("purge", Works, "engine", ""),

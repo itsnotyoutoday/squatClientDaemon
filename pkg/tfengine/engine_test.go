@@ -114,6 +114,7 @@ func (h *fakeHost) RenameWorld(o, n string) error {
 }
 func (h *fakeHost) Bell()                       { h.rec("bell") }
 func (h *fakeHost) LocalEcho(w string, on bool) { h.rec("localecho %s %v", w, on) }
+func (h *fakeHost) KEcho(on bool)               { h.rec("kecho %v", on) }
 func (h *fakeHost) Input(t string)              { h.rec("input %q", t) }
 func (h *fakeHost) Quit()                       { h.rec("quit") }
 func (h *fakeHost) Screen() (int, int)          { return 100, 30 }
@@ -385,10 +386,10 @@ func TestHistoryRecallLimitLogStatusAndFriends(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	// localecho, beep, input
-	for _, c := range []string{"/localecho on", "/beep", "/input hello"} {
+	for _, c := range []string{"/localecho on", "/beep", "/input hello", "/set kecho=on", "/set kecho=off"} {
 		_ = e.Exec("w", c)
 	}
-	for _, want := range []string{"localecho w true", "bell", `input "hello"`} {
+	for _, want := range []string{"localecho w true", "bell", `input "hello"`, "kecho true", "kecho false"} {
 		if !strings.Contains(h.dump(), want) {
 			t.Errorf("missing %q in\n%s", want, h.dump())
 		}

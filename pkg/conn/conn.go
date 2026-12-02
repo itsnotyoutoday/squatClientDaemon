@@ -364,11 +364,25 @@ func (c *Conn) Resize(cols, rows int) {
 }
 
 // SetCaps changes the advertised capabilities; the next TTYPE query is
-// answered with the updated MTTS.
+// answered with the updated MTTS (and NEW-ENVIRON gets an INFO).
 func (c *Conn) SetCaps(caps proto.Caps) {
 	c.mu.Lock()
-	c.m.SetCaps(caps)
+	b := c.m.SetCaps(caps)
 	c.mu.Unlock()
+	if len(b) > 0 {
+		_ = c.write(b) // MNES INFO: the server learns the new MTTS / terminal type at once
+	}
+}
+
+// RequestEcho is /localecho: it asks the server to stop echoing (local=true, IAC DONT ECHO) or to echo (local=false,
+// IAC DO ECHO). The echo state changes when the server answers (EvRemoteEcho).
+func (c *Conn) RequestEcho(local bool) {
+	c.mu.Lock()
+	b := c.m.RequestEcho(local)
+	c.mu.Unlock()
+	if len(b) > 0 {
+		_ = c.write(b)
+	}
 }
 
 // Send transmits text followed by CRLF. Embedded newlines produce separate
@@ -595,6 +609,10 @@ func (c *Conn) process(b []byte) bool {
 		case telnet.EvRemoteEcho:
 			c.echo.Store(e.Bool)
 			if !c.emit(Event{Kind: EvRemoteEcho, RemoteEcho: e.Bool}) {
+				return false
+			}
+		case telnet.EvCharset:
+			if !c.switchUTF8("the game agreed UTF-8 (telnet CHARSET)") {
 				return false
 			}
 		case telnet.EvPrompt:

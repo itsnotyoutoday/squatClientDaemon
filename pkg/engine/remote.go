@@ -146,7 +146,7 @@ func (s *session) ingestLine(l proto.Line, live bool) {
 			return // echo of an internal Capture send (daemon without noEcho)
 		}
 		if l.Kind == proto.KindEcho && (l.Origin == "tf" || (l.Origin != "" && l.Origin == s.remote.sq.deviceIDValue())) && !s.localEchoOn() {
-			// /localecho off: typed text is not shown. That is what this device typed (the squatter echoes every sent line back to every device, the
+			// %kecho off: typed text is not shown. That is what this device typed (the squatter echoes every sent line back to every device, the
 			// sender included) and what was typed at TinyFugue's / gtf's own keyboard ("[tf]"); another device's typing is still shown
 			return
 		}
@@ -308,7 +308,7 @@ func (s *session) armLogin(w World, login string) {
 	}
 }
 
-// localEchoOn reports the session's /localecho setting.
+// localEchoOn reports whether typed text is shown for the session (%kecho / the settings).
 func (s *session) localEchoOn() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

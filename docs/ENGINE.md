@@ -40,7 +40,7 @@ conn.Event(line) -> tf.OnLine(live=true) -> lua.OnLine(live=true) -> [gag?] -> s
 | `/lua <code>` | Lua console (`Runtime.Exec`) |
 | `/load x.lua`, `/reload` | Lua plugin file / reload plugins + re-run `startup.tf` |
 | any other `/...` | TF `Exec` (it reports unknown commands: `% /x: no such command or macro`) |
-| text | Lua `OnInput` (aliases) -> TF `Exec` (SEND hook) -> world; echoed as `kind:"echo"` unless the server set remote echo or `/localecho off` |
+| text | Lua `OnInput` (aliases) -> TF `Exec` (SEND hook) -> world; echoed as `kind:"echo"` unless the server set remote echo or `%kecho` is off |
 
 Session notices (connect, end, script errors, `/echo`) are stored as `system` lines, so they are replayable and are
 NOT also sent as `notice` events. `EvNotice` is used only when no session exists.

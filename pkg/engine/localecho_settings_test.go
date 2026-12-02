@@ -40,7 +40,8 @@ func dialNamed(t *testing.T, e *engine.Engine, r *rec, srv *fakemush.Server, nam
 	return si.ID
 }
 
-// The persisted setting: the global default, a per-world override, a change while the session is open, and a typed /localecho that wins over it.
+// The persisted "show what I type" setting: the global default, a per-world override, a change while the session is open, and
+// TinyFugue's %kecho, which wins over it.
 func TestLocalEchoSettings(t *testing.T) {
 	// global off: a new session shows no echo of what is typed
 	e, r := newEngine(t)
@@ -70,11 +71,18 @@ func TestLocalEchoSettings(t *testing.T) {
 	if n := typedEchoes(e, id2, "four"); n != 0 {
 		t.Fatalf("a world without its own setting follows the global (off): %d echoes", n)
 	}
-	// a typed /localecho wins over the settings for that session
+	// junk values in the per-world map are ignored
+	e.SetWorldLocalEcho(map[string]string{"alpha": "maybe"})
+	typeAndSettle(t, e, srv, id, "six")
+	if n := typedEchoes(e, id, "six"); n != 0 {
+		t.Fatalf("an unknown per-world value falls back to the global setting (off): %d echoes", n)
+	}
+	// %kecho set by the user wins over the settings, on every session (it is a global TF variable), and a session opened
+	// afterwards starts with it
 	if err := e.SetForeground(id2); err != nil { // typed commands act on the foreground session
 		t.Fatal(err)
 	}
-	if err := e.Input(id2, "/localecho on"); err != nil {
+	if err := e.Input(id2, "/set kecho=on"); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -82,12 +90,16 @@ func TestLocalEchoSettings(t *testing.T) {
 	e.SetWorldLocalEcho(map[string]string{"beta": "off"})
 	typeAndSettle(t, e, srv2, id2, "five")
 	if n := typedEchoes(e, id2, "five"); n != 1 {
-		t.Fatalf("a typed /localecho on must not be undone by the settings: %d echoes", n)
+		t.Fatalf("kecho on must not be undone by the settings: %d echoes", n)
 	}
-	// junk values in the per-world map are ignored
-	e.SetWorldLocalEcho(map[string]string{"alpha": "maybe"})
-	typeAndSettle(t, e, srv, id, "six")
-	if n := typedEchoes(e, id, "six"); n != 0 {
-		t.Fatalf("an unknown per-world value falls back to the global setting (off): %d echoes", n)
+	typeAndSettle(t, e, srv, id, "seven")
+	if n := typedEchoes(e, id, "seven"); n != 1 {
+		t.Fatalf("kecho is global: the other open session shows typed text too: %d echoes", n)
+	}
+	srv3 := fakemush.New(t, fakemush.WithGreeting("Yo\r\n"))
+	id3 := dialNamed(t, e, r, srv3, "Gamma")
+	typeAndSettle(t, e, srv3, id3, "eight")
+	if n := typedEchoes(e, id3, "eight"); n != 1 {
+		t.Fatalf("a session opened after kecho was set starts with it: %d echoes", n)
 	}
 }

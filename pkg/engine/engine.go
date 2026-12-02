@@ -150,11 +150,14 @@ type Engine struct {
 	// console is the client's own screen (console.go); consoleOut > 0 routes what scripts print for "no world" to it even with a session in front.
 	console    consoleLog
 	consoleOut atomic.Int32
-	// localEchoOff / worldLocalEcho: the persisted local-echo settings (the global one and per-world overrides, keyed by lower-case world name:
-	// "on" or "off"); guarded by echoMu. A session starts with the world's value, else the global one; /localecho changes the running session.
+	// localEchoOff / worldLocalEcho: the persisted "show what I type" settings (the global one and per-world overrides, keyed by lower-case
+	// world name: "on" or "off"); guarded by echoMu. A session starts with the world's value, else the global one. TinyFugue's %kecho
+	// (/kecho, /set kecho) changes every open session and, once set, is what new sessions start with (kecho: 0 = never set, 1 = off, 2 = on).
 	echoMu         sync.Mutex
 	localEchoOff   bool
 	worldLocalEcho map[string]string
+	kecho          int8
+	kechoSync      atomic.Bool // the engine itself is setting TF's kecho to follow the settings: not a user change
 	log            *slog.Logger
 	tf             *tfengine.Engine
 	lua            *lua.Runtime
@@ -231,6 +234,7 @@ func New(o Options) *Engine {
 	e.consoleSystem("Welcome! Use the Worlds button or type /connect <world> to get started, and /help for help.")
 	e.consoleSystem("Source code, releases and bug reports: https://github.com/itsnotyoutoday/squatclient")
 	e.tf = tfengine.New(&tfHost{e}, topts)
+	e.syncKEchoVar(!e.localEchoOff)
 	if o.OnLuaVar != nil {
 		o.Lua.OnVar = o.OnLuaVar
 	}
@@ -620,8 +624,27 @@ func (e *Engine) notice(session, level, text string) {
 func (e *Engine) SetLocalEchoDefault(on bool) {
 	e.echoMu.Lock()
 	e.localEchoOff = !on
+	set := e.kecho != 0
 	e.echoMu.Unlock()
 	e.applyLocalEchoSettings()
+	if !set {
+		e.syncKEchoVar(on)
+	}
+}
+
+// syncKEchoVar makes TF's %kecho show the global setting (until a script or the user sets it), so that /kecho and
+// /set kecho start from what the window shows and always register as a change.
+func (e *Engine) syncKEchoVar(on bool) {
+	if e.tf == nil {
+		return
+	}
+	v := "off"
+	if on {
+		v = "on"
+	}
+	e.kechoSync.Store(true)
+	defer e.kechoSync.Store(false)
+	e.tf.SetVar("kecho", v)
 }
 
 // SetWorldLocalEcho sets the per-world local-echo overrides: world name -> "on" or "off" (a world not in the map follows the global setting).
@@ -638,10 +661,14 @@ func (e *Engine) SetWorldLocalEcho(m map[string]string) {
 	e.applyLocalEchoSettings()
 }
 
-// effectiveLocalEcho is the setting a session of the named world starts with: the world's own, else the global one.
+// effectiveLocalEcho is the setting a session of the named world starts with: %kecho once a script or the user set it, else the
+// world's own setting, else the global one.
 func (e *Engine) effectiveLocalEcho(world string) bool {
 	e.echoMu.Lock()
 	defer e.echoMu.Unlock()
+	if e.kecho != 0 {
+		return e.kecho == 2
+	}
 	switch e.worldLocalEcho[strings.ToLower(strings.TrimSpace(world))] {
 	case "on":
 		return true
@@ -651,7 +678,7 @@ func (e *Engine) effectiveLocalEcho(world string) bool {
 	return !e.localEchoOff
 }
 
-// applyLocalEchoSettings re-applies the settings to the open sessions, except those where the user typed /localecho (that stays until the session ends).
+// applyLocalEchoSettings re-applies the settings to the open sessions, except those where %kecho was set (that stays until the session ends).
 func (e *Engine) applyLocalEchoSettings() {
 	e.mu.RLock()
 	ss := make([]*session, 0, len(e.sessions))

@@ -104,7 +104,8 @@ func TestFetchAttr(t *testing.T) {
 func TestSaveAttr(t *testing.T) {
 	both(t, func(t *testing.T, c capEnv) {
 		save := func(v string) error { return c.e.SaveAttr(ctxT(t), c.sid, "#123", "NEWATTR", v) }
-		for _, v := range []string{"plain", "with%rescape", "a, b (c) [d]", "50%% done", "$x:@pemit %#=hi", "tab\there", "  padded  ", "{braced}", "semi;colon;{ok}", "back\\{escaped"} {
+		for _, v := range []string{"plain", "with%rescape", "a, b (c) [d]", "50%% done", "$x:@pemit %#=hi", "tab\there", "{braced}", "semi;colon;{ok}", "back\\{escaped", "x;y}", "}{;", "a;{b", "a;\\",
+			"[format(figure,u,a,b,left,wrap({top; bottom.},48))]"} {
 			if err := save(v); err != nil {
 				t.Fatalf("%q: %v", v, err)
 			}
@@ -114,6 +115,12 @@ func TestSaveAttr(t *testing.T) {
 		}
 		if x := c.sim.extra(); len(x) != 0 {
 			t.Fatalf("injected commands ran: %q", x)
+		}
+		// the game drops leading and trailing spaces: reported, not hidden
+		for _, v := range []string{"  padded", "trailing  "} {
+			if err := save(v); !errors.Is(err, engine.ErrSaveMismatch) {
+				t.Fatalf("%q: %v", v, err)
+			}
 		}
 		if err := save(""); err != nil { // clears
 			t.Fatal(err)
@@ -156,7 +163,7 @@ func TestSaveAttrRejectsInjectionAndBadInput(t *testing.T) {
 			t.Fatalf("%q: want ErrNewline, got %v", v, err)
 		}
 	}
-	for _, v := range []string{"x;y}", "}{;", "a;{b", "a;\\", "\x00", "\x1b[1m"} {
+	for _, v := range []string{"\x00", "\x1b[1m"} {
 		if err := c.e.SaveAttr(ctx, c.sid, "#123", "A", v); !errors.Is(err, engine.ErrUnsafeValue) {
 			t.Fatalf("%q: want ErrUnsafeValue, got %v", v, err)
 		}
