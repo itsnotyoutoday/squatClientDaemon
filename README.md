@@ -1,5 +1,7 @@
 # squatClientDaemon: squatterd and the SquatClient engine
 
+> **Superseded.** This repository is being retired. Its architecture is superseded by [ADR-0001](https://github.com/itsnotyoutoday/waypointmu/blob/main/docs/adr/0001-waypointmu-architecture.md) of [github.com/itsnotyoutoday/waypointmu](https://github.com/itsnotyoutoday/waypointmu), whose `docs/STRUCTURE.md` is now the frozen structure. The replacement is the WaypointMU Client (desktop) and `wpmu --headless` (in place of squatterd and tf-squatterd). This repository receives bug fixes only until they reach parity.
+
 ## Quickstart
 
 You need a Linux or FreeBSD machine that stays on (a shell account, a VPS, a home server). No Go, no root, nothing system-wide: everything goes in your home directory.
